@@ -1,0 +1,34 @@
+version: '3.8'
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"   # MQTT
+      - "9001:9001"   # Websockets (optional)
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+
+  ipn-forwarder:
+    build:
+      context: .
+      dockerfile: Dockerfile.forwarder
+    container_name: ipn-forwarder
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    ports:
+      - "3007:3000"
+    environment:
+      - PORT=3000
+      - MQTT_URL=mqtt://mosquitto:1883
+      - MQTT_TOPIC_TEMPLATE=photobooth/payments/{payment_id}/status
+      - WEBHOOK_SECRET=sfesjlafjdosienjf897876yasdhfkj8932rhkjsdf98sjenf  # API key for webhook authentication
+      - CACHE_TTL=3600  # Deduplication cache TTL in seconds
+      # - REDIS_URL=redis://redis:6379  # Optional: use Redis for distributed deduplication
+    # Do not mount the project directory into the container: it hides the image-built
+    # node_modules and causes MODULE_NOT_FOUND errors. If you need to mount files,
+    # mount specific config files only (read-only) or use a bind for development.
